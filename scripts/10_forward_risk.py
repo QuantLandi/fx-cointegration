@@ -1,9 +1,9 @@
 """Yahoo 1% portfolio risk target, Table 2 screened and unscreened rows.
 
-Requires `scripts/10_forward_screen.py`. Sizing uses 252 unscaled gross
+Requires `scripts/08_forward_screen.py`. Sizing uses 252 unscaled gross
 portfolio returns through t-2. The multiplier is capped at 3.
 
-  uv run python scripts/12_forward_risk.py
+  uv run python scripts/10_forward_risk.py
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def summarize(label: str, dates, base: np.ndarray, returns: np.ndarray, matched)
 
 
 def main() -> None:
-    matched = _load_module("forward_matched", "11_forward_matched.py")
+    matched = _load_module("forward_matched", "09_forward_matched.py")
     dates, raw, gates, wid, returns = matched.load_forward()
     rows = []
     for label, mask in (("screen", gates), ("unscreened", None)):

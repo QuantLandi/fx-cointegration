@@ -7,7 +7,7 @@ Eligibility is a separate gate: both log levels must fail to reject a unit root,
 then the forward Engle–Granger statistic must clear the MacKinnon 5% cutoff.
 Lags are chosen by AIC, as already documented in `scripts/02_backtest.py`.
 
-  uv run python scripts/10_forward_screen.py
+  uv run python scripts/08_forward_screen.py
 """
 
 from __future__ import annotations

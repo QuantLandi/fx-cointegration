@@ -1,9 +1,9 @@
 """Yahoo time-matched comparison, Table 1 and the Yahoo panel of Figure 1.
 
-Requires `scripts/10_forward_screen.py`. Positions use equal-dollar legs,
+Requires `scripts/08_forward_screen.py`. Positions use equal-dollar legs,
 the ±1 band and a two-observation lag on 4,944 dates.
 
-  uv run python scripts/11_forward_matched.py
+  uv run python scripts/09_forward_matched.py
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ def load_forward() -> tuple[pd.DatetimeIndex, np.ndarray, np.ndarray, np.ndarray
     missing = [name for name in needed if not (OUT / name).exists()]
     if missing:
         raise FileNotFoundError(
-            "Missing " + ", ".join(missing) + ". Run: uv run python scripts/10_forward_screen.py"
+            "Missing " + ", ".join(missing) + ". Run: uv run python scripts/08_forward_screen.py"
         )
     z_df = pd.read_csv(OUT / "zscore.csv", index_col=0, parse_dates=True)
     r_df = pd.read_csv(OUT / "returns.csv", index_col=0, parse_dates=True)
