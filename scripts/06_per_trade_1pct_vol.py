@@ -16,8 +16,6 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT.parent / "artifacts"
-TABLES_DIR = ROOT / "outputs" / "paper" / "tables"
-PANELS_EG = ROOT / "outputs" / "coint" / "panels"
 PANELS_SIMPLE = ROOT / "outputs" / "simple" / "panels"
 PRICES_PATH = ROOT / "data" / "fx_prices.parquet"
 
@@ -125,19 +123,28 @@ def metrics_row(m: dict[str, float]) -> dict[str, float]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--target-vol", type=float, default=0.01)
+    bt = _load_bt()
+    parser.add_argument(
+        "--gate",
+        choices=bt.RESIDUAL_GATES,
+        default=bt.DEFAULT_GATE,
+        help="EG residual gate whose panels to size (see 02_backtest.py).",
+    )
     args = parser.parse_args()
     target_vol = args.target_vol
     pct = int(round(target_vol * 100))
-    stem = f"paper1_per_trade_{pct}pct_vol"
+    # Gate-tagged note so runs under different gates do not overwrite each other.
+    stem = f"paper1_per_trade_{pct}pct_vol_{args.gate}"
+    panels_eg = bt.coint_dir(args.gate) / "panels"
+    tables_dir = bt.paper_dir(args.gate) / "tables"
 
-    bt = _load_bt()
     prices = pd.read_parquet(PRICES_PATH)
     prices.index = pd.to_datetime(prices.index)
     idx = prices.index.sort_values()
 
     print("Loading EG panels...", flush=True)
     eg_nets, eg_levs, eg_live = load_side(
-        PANELS_EG, idx, bt.apply_transaction_costs, target_vol
+        panels_eg, idx, bt.apply_transaction_costs, target_vol
     )
     print("Loading simple panels...", flush=True)
     sm_nets, sm_levs, sm_live = load_side(
@@ -225,7 +232,7 @@ def main() -> None:
 > scale it to {pct}% annualized vol using train-window $\\mathrm{{std}}(r_1-r_2)\\sqrt{{252}}$;
 > if it is flat, PnL is 0. $L={target_vol}/\\hat\\sigma_{{\\mathrm{{train}}}}$ is fixed for the
 > 21-day test block. Costs $\\kappa=2$ bp scale with $L$. Book = **sum** of pair PnL
-> (not $1/21$).
+> (not $1/21$). EG residual gate: `{args.gate}`.
 
 ![Cumulative {pct}% vol per live pair]({cum_png})
 
@@ -261,7 +268,7 @@ EG {fmt(mean_l_eg, 2)}, simple {fmt(mean_l_sm, 2)}.
     out.write_text(md, encoding="utf-8")
     print(f"Wrote {out}")
 
-    TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    tables_dir.mkdir(parents=True, exist_ok=True)
     csv_rows = []
     mean_l = {"eg": mean_l_eg, "simple": mean_l_sm}
     for r in rows:
@@ -282,7 +289,7 @@ EG {fmt(mean_l_eg, 2)}, simple {fmt(mean_l_sm, 2)}.
                 "mean_L": mean_l[r["side"]],
             }
         )
-    csv_path = TABLES_DIR / f"tables_per_trade_{pct}pct.csv"
+    csv_path = tables_dir / f"tables_per_trade_{pct}pct.csv"
     pd.DataFrame(csv_rows).to_csv(csv_path, index=False)
     print(f"Wrote {csv_path.relative_to(ROOT)}")
     for r in rows:

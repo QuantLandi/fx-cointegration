@@ -10,10 +10,13 @@ Requires:
   uv run python scripts/02_backtest.py --simple --clear-panels
 
   uv run python scripts/04_portfolio_tables.py
+  uv run python scripts/04_portfolio_tables.py --gate adf   # → outputs/paper_adf/
+  uv run python scripts/04_portfolio_tables.py --pnl beta   # → outputs/paper_beta/
 """
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 from pathlib import Path
 
@@ -22,15 +25,10 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = ROOT / "outputs"
-COINT_DIR = OUTPUT_DIR / "coint"
 SIMPLE_DIR = OUTPUT_DIR / "simple"
-PANELS_EG = COINT_DIR / "panels"
 PANELS_SIMPLE = SIMPLE_DIR / "panels"
-METRICS_COINT = COINT_DIR / "metrics.csv"
 METRICS_SIMPLE = SIMPLE_DIR / "metrics.csv"
-PAPER_DIR = OUTPUT_DIR / "paper"
-TABLES_DIR = PAPER_DIR / "tables"
-PORTFOLIO_DIR = PAPER_DIR / "portfolio"
+# EG panels and paper tables depend on --gate; see bt.coint_dir / bt.paper_dir.
 
 Z_THRESHOLDS = (1.0, 2.0, 3.0)
 N_PAIRS = 21
@@ -67,13 +65,18 @@ def load_portfolio_returns(
     *,
     cost_rt_bp: float,
     apply_transaction_costs,
+    pnl: str = "equal",
+    strategy_return_name=None,
 ) -> pd.Series:
     col = z_col(z)
+    ret_name = (
+        strategy_return_name(pnl)
+        if strategy_return_name is not None
+        else ("strategy_return.csv" if pnl == "equal" else "strategy_return_beta.csv")
+    )
     series: list[pd.Series] = []
     for pair_dir in list_pair_dirs(panels_root):
-        rets_df = pd.read_csv(
-            pair_dir / "strategy_return.csv", index_col=0, parse_dates=True
-        )
+        rets_df = pd.read_csv(pair_dir / ret_name, index_col=0, parse_dates=True)
         sig_df = pd.read_csv(pair_dir / "signal.csv", index_col=0, parse_dates=True)
         if col not in rets_df.columns or col not in sig_df.columns:
             raise KeyError(f"Missing {col} in {pair_dir}")
@@ -161,19 +164,26 @@ def target_vol_scale(rets: pd.Series, target_ann_vol: float, metrics_from_return
     return target_ann_vol / vol
 
 
-def refresh_pair_metrics(bt, panels_root: Path, metrics_path: Path, strategy: str) -> None:
+def refresh_pair_metrics(
+    bt,
+    panels_root: Path,
+    metrics_path: Path,
+    strategy: str,
+    gate: str | None = None,
+    *,
+    pnl: str = "equal",
+) -> None:
     rows: list[dict] = []
     train_window, test_window = bt.PAPER_WINDOW
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
+    ret_name = bt.strategy_return_name(pnl)
     for pair_dir in list_pair_dirs(panels_root):
         legs = pair_dir.name.split("_")
         if len(legs) != 2:
             raise ValueError(f"Unexpected pair dir name: {pair_dir.name}")
         a1 = f"{legs[0].upper()}USD"
         a2 = f"{legs[1].upper()}USD"
-        rets_df = pd.read_csv(
-            pair_dir / "strategy_return.csv", index_col=0, parse_dates=True
-        )
+        rets_df = pd.read_csv(pair_dir / ret_name, index_col=0, parse_dates=True)
         sig_df = pd.read_csv(pair_dir / "signal.csv", index_col=0, parse_dates=True)
         for z in Z_THRESHOLDS:
             col = z_col(z)
@@ -196,40 +206,80 @@ def refresh_pair_metrics(bt, panels_root: Path, metrics_path: Path, strategy: st
     out.to_csv(metrics_path, index=False)
     prices = pd.read_parquet(bt.PRICES_PATH)
     prices.index = pd.to_datetime(prices.index)
-    bt.write_metrics_provenance(prices, metrics_path, strategy=strategy)
+    bt.write_metrics_provenance(prices, metrics_path, strategy=strategy, gate=gate)
     print(f"Refreshed {metrics_path.relative_to(ROOT)} ({len(out)} rows)")
 
 
 def main() -> None:
     bt = _load_backtest()
-    TABLES_DIR.mkdir(parents=True, exist_ok=True)
-    PORTFOLIO_DIR.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--gate",
+        choices=bt.RESIDUAL_GATES,
+        default=bt.DEFAULT_GATE,
+        help="EG residual gate whose panels to tabulate (see 02_backtest.py).",
+    )
+    parser.add_argument(
+        "--pnl",
+        choices=bt.PNL_MODES,
+        default=bt.DEFAULT_PNL,
+        help="Gross PnL mode: equal-notional (default) or β-hedged (see 09).",
+    )
+    args = parser.parse_args()
+
+    # Default: outputs/coint + outputs/paper. --gate adf / --pnl beta change roots.
+    coint_root = bt.coint_dir(args.gate)
+    panels_eg = coint_root / "panels"
+    paper_root = bt.paper_dir(args.gate, args.pnl)
+    tables_dir = paper_root / "tables"
+    portfolio_dir = paper_root / "portfolio"
+
+    tables_dir.mkdir(parents=True, exist_ok=True)
+    portfolio_dir.mkdir(parents=True, exist_ok=True)
     baseline = bt.BASELINE_COST_BP
 
-    refresh_pair_metrics(bt, PANELS_EG, METRICS_COINT, "engle_granger")
-    refresh_pair_metrics(bt, PANELS_SIMPLE, METRICS_SIMPLE, "simple_no_eg_screen")
+    # Keep pair-level metrics.csv as the equal-notional provenance; beta tables
+    # are portfolio-level only under paper_*/tables.
+    if args.pnl == bt.DEFAULT_PNL:
+        refresh_pair_metrics(
+            bt,
+            panels_eg,
+            coint_root / "metrics.csv",
+            "engle_granger",
+            args.gate,
+            pnl=args.pnl,
+        )
+        refresh_pair_metrics(
+            bt, PANELS_SIMPLE, METRICS_SIMPLE, "simple_no_eg_screen", pnl=args.pnl
+        )
+    else:
+        print(f"PnL mode {args.pnl}: skipping pair metrics.csv refresh")
 
     scale_rows: list[dict] = []
     tables_24_rows: list[dict] = []
     target_vol_rows: list[dict] = []
     cost_sens_rows: list[dict] = []
     occupancy_rows: list[dict] = []
-    zscores_eg = load_zscore_stack(PANELS_EG)
+    zscores_eg = load_zscore_stack(panels_eg)
     zscores_simple = load_zscore_stack(PANELS_SIMPLE)
 
     for cost_bp in bt.COST_BPS:
         for z in Z_THRESHOLDS:
             eg = load_portfolio_returns(
-                PANELS_EG,
+                panels_eg,
                 z,
                 cost_rt_bp=cost_bp,
                 apply_transaction_costs=bt.apply_transaction_costs,
+                pnl=args.pnl,
+                strategy_return_name=bt.strategy_return_name,
             )
             simple = load_portfolio_returns(
                 PANELS_SIMPLE,
                 z,
                 cost_rt_bp=cost_bp,
                 apply_transaction_costs=bt.apply_transaction_costs,
+                pnl=args.pnl,
+                strategy_return_name=bt.strategy_return_name,
             )
             idx = eg.index.union(simple.index).sort_values()
             eg = eg.reindex(idx).fillna(0.0)
@@ -252,7 +302,7 @@ def main() -> None:
                 continue
 
             for side, panels, zscores, rets in (
-                ("eg", PANELS_EG, zscores_eg, eg),
+                ("eg", panels_eg, zscores_eg, eg),
                 ("simple", PANELS_SIMPLE, zscores_simple, simple),
             ):
                 occ = occupancy_metrics(load_signal_stack(panels, z), zscores)
@@ -308,12 +358,12 @@ def main() -> None:
                 )
 
             eg.to_csv(
-                PORTFOLIO_DIR / f"returns_eg_z{z:g}.csv",
+                portfolio_dir / f"returns_eg_z{z:g}.csv",
                 header=["return"],
                 index_label="date",
             )
             simple.to_csv(
-                PORTFOLIO_DIR / f"returns_simple_z{z:g}.csv",
+                portfolio_dir / f"returns_simple_z{z:g}.csv",
                 header=["return"],
                 index_label="date",
             )
@@ -324,10 +374,10 @@ def main() -> None:
                 }
             )
             wealth_eqvol.to_csv(
-                PORTFOLIO_DIR / f"cum_return_z{z:g}.csv", index_label="date"
+                portfolio_dir / f"cum_return_z{z:g}.csv", index_label="date"
             )
             wealth_eqvol.to_csv(
-                PORTFOLIO_DIR / f"cum_return_equalvol_z{z:g}.csv",
+                portfolio_dir / f"cum_return_equalvol_z{z:g}.csv",
                 index_label="date",
             )
 
@@ -336,11 +386,11 @@ def main() -> None:
     target_vol = pd.DataFrame(target_vol_rows)
     cost_sens = pd.DataFrame(cost_sens_rows)
     occupancy = pd.DataFrame(occupancy_rows)
-    scale.to_csv(TABLES_DIR / "equal_vol_scale.csv", index=False)
-    tables_24.to_csv(TABLES_DIR / "tables_2_4_by_z.csv", index=False)
-    target_vol.to_csv(TABLES_DIR / "tables_target_vol_10pct.csv", index=False)
-    cost_sens.to_csv(TABLES_DIR / "tables_cost_sensitivity.csv", index=False)
-    occupancy.to_csv(TABLES_DIR / "tables_occupancy.csv", index=False)
+    scale.to_csv(tables_dir / "equal_vol_scale.csv", index=False)
+    tables_24.to_csv(tables_dir / "tables_2_4_by_z.csv", index=False)
+    target_vol.to_csv(tables_dir / "tables_target_vol_10pct.csv", index=False)
+    cost_sens.to_csv(tables_dir / "tables_cost_sensitivity.csv", index=False)
+    occupancy.to_csv(tables_dir / "tables_occupancy.csv", index=False)
 
     # Gross (0) vs baseline side-by-side for the paper.
     gross = cost_sens[cost_sens["cost_bp"] == 0.0]
@@ -350,7 +400,7 @@ def main() -> None:
         on=["z_threshold", "strategy"],
         suffixes=("_gross", "_net"),
     )
-    before_after.to_csv(TABLES_DIR / "tables_gross_vs_baseline_cost.csv", index=False)
+    before_after.to_csv(tables_dir / "tables_gross_vs_baseline_cost.csv", index=False)
 
     wide = tables_24.pivot(index="z_threshold", columns="strategy")
     t5 = pd.DataFrame(
@@ -367,8 +417,8 @@ def main() -> None:
             "max_drawdown_simple_pct": wide[("max_drawdown_pct", "simple")].values,
         }
     )
-    t5.to_csv(TABLES_DIR / "table5_sharpe.csv", index=False)
-    t6.to_csv(TABLES_DIR / "table6_mdd.csv", index=False)
+    t5.to_csv(tables_dir / "table5_sharpe.csv", index=False)
+    t6.to_csv(tables_dir / "table6_mdd.csv", index=False)
 
     # Sharpe vs cost for the sensitivity figure/table.
     sharpe_cost = cost_sens.pivot_table(
@@ -376,10 +426,10 @@ def main() -> None:
         columns="strategy",
         values="sharpe",
     ).reset_index()
-    sharpe_cost.to_csv(TABLES_DIR / "table_sharpe_by_cost.csv", index=False)
+    sharpe_cost.to_csv(tables_dir / "table_sharpe_by_cost.csv", index=False)
 
-    print(f"Saved tables under {TABLES_DIR.relative_to(ROOT)}/")
-    print(f"Saved portfolio series under {PORTFOLIO_DIR.relative_to(ROOT)}/")
+    print(f"Saved tables under {tables_dir.relative_to(ROOT)}/")
+    print(f"Saved portfolio series under {portfolio_dir.relative_to(ROOT)}/")
     print(f"\nHeadline cost_bp = {baseline:g} (equal-vol plot scales):")
     print(scale.to_string(index=False))
     print(f"\nTables (unlevered, cost_bp={baseline:g}):")

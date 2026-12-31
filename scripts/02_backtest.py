@@ -1,13 +1,17 @@
 """Rolling Engle-Granger FX pairs backtest (undirected pairs).
 
 21 unordered pairs, train=257, test=21, z in {1, 2, 3}.
-Default: Engle–Granger tradability filter. --simple: always-trade (no EG gate).
+Default: Engle–Granger filter sized with MacKinnon critical values.
+--gate adf: looser ordinary-ADF residual cutoff (sensitivity only).
+--simple: always-trade (no EG gate).
 
   uv run python scripts/02_backtest.py --clear-panels
+  uv run python scripts/02_backtest.py --gate adf --clear-panels
   uv run python scripts/02_backtest.py --simple --clear-panels
 
 Panel layout (per pair, alphabetical legs):
-  outputs/coint/panels/aud_cad/
+  outputs/coint/panels/aud_cad/        (default MacKinnon gate)
+  outputs/coint_adf/panels/aud_cad/    (--gate adf)
   outputs/simple/panels/aud_cad/
 """
 
@@ -24,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from statsmodels.tsa.stattools import adfuller
+from statsmodels.tsa.stattools import adfuller, coint
 from statsmodels.tools.sm_exceptions import CollinearityWarning
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,43 +49,105 @@ CURRENCIES = (
 
 PAPER_WINDOW = (257, 21)
 Z_THRESHOLDS = (1.0, 2.0, 3.0)
-# Tradability filter cutoffs (not size-correct EG inference).
-# Level ADF: both log prices must look I(1). Residual ADF: OLS residual
-# p-value must clear RESIDUAL_ADF_PMAX. Because β is estimated, that residual
-# cutoff is *not* a MacKinnon cointegration test; it is a pre-committed
-# permissive filter in the Vidyamurthy tradability-filter sense.
+# Engle–Granger filter cutoffs.
+# Level ADF: both log prices must look I(1) (p > LEVEL_ADF_PMIN).
+# Residual stage, by gate:
+#   "mackinnon" (default; the letter's filter): the Engle–Granger statistic
+#       must clear the MacKinnon (2010) 5% critical value for N=2 with a
+#       constant (about -3.36 on 257-day windows). Size-correct for an
+#       estimated β.
+#   "adf" (sensitivity only): ordinary ADF p-value on the OLS residual must be
+#       <= RESIDUAL_ADF_PMAX (about -2.87). Because β is estimated this cutoff
+#       is too permissive to be a 5% cointegration test.
 LEVEL_ADF_PMIN = 0.05
 RESIDUAL_ADF_PMAX = 0.05
+EG_CRIT_5PCT = 1  # statsmodels coint returns (1%, 5%, 10%) critical values
+RESIDUAL_GATES = ("mackinnon", "adf")
+DEFAULT_GATE = "mackinnon"
+PNL_MODES = ("equal", "beta")
+DEFAULT_PNL = "equal"
 # Round-trip bp of pair notional; charge (κ/1e4)*|Δs|/2 per day.
 COST_BPS = (0.0, 1.0, 2.0, 5.0)
 BASELINE_COST_BP = 2.0
 
 
-def engle_granger_detail(
-    y: pd.Series, x: pd.Series
-) -> tuple[bool, float | None, float | None]:
-    """EG-style tradability filter (permissive residual ADF cutoff).
+def _check_gate(gate: str) -> None:
+    if gate not in RESIDUAL_GATES:
+        raise ValueError(f"Unknown gate {gate!r}; expected one of {RESIDUAL_GATES}")
 
-    Returns (passed, slope_on_x, residual_adf_stat).
+
+def _check_pnl(pnl: str) -> None:
+    if pnl not in PNL_MODES:
+        raise ValueError(f"Unknown pnl {pnl!r}; expected one of {PNL_MODES}")
+
+
+def coint_dir(gate: str = DEFAULT_GATE) -> Path:
+    """outputs/coint for the default gate, outputs/coint_<gate> otherwise."""
+    _check_gate(gate)
+    return COINT_DIR if gate == DEFAULT_GATE else OUTPUT_DIR / f"coint_{gate}"
+
+
+def paper_dir(gate: str = DEFAULT_GATE, pnl: str = DEFAULT_PNL) -> Path:
+    """Paper tables root for a gate × PnL mode.
+
+    equal + mackinnon → outputs/paper/
+    equal + adf       → outputs/paper_adf/
+    beta  + mackinnon → outputs/paper_beta/
+    beta  + adf       → outputs/paper_adf_beta/
+    """
+    _check_gate(gate)
+    _check_pnl(pnl)
+    parts: list[str] = []
+    if gate != DEFAULT_GATE:
+        parts.append(gate)
+    if pnl != DEFAULT_PNL:
+        parts.append(pnl)
+    return OUTPUT_DIR / ("paper" if not parts else "paper_" + "_".join(parts))
+
+
+def strategy_return_name(pnl: str = DEFAULT_PNL) -> str:
+    """Panel CSV that holds gross strategy returns for this PnL mode."""
+    _check_pnl(pnl)
+    return "strategy_return.csv" if pnl == DEFAULT_PNL else "strategy_return_beta.csv"
+
+
+def engle_granger_detail(
+    y: pd.Series, x: pd.Series, gate: str = DEFAULT_GATE
+) -> tuple[bool, float | None, float | None]:
+    """Engle–Granger filter on one OLS orientation.
+
+    Returns (passed, slope_on_x, residual_test_stat).
 
     Step 1: ordinary ADF on each *observed* log-price level (regression='c',
     autolag='AIC'); both legs must fail to reject a unit root
     (p > LEVEL_ADF_PMIN).
 
-    Steps 2-3: OLS cointegrating regression, then ADF on the residual. Pass if
-    residual ADF p <= RESIDUAL_ADF_PMAX. This is *not* a size-correct
-    Engle-Granger cointegration test: MacKinnon critical values for estimated
-    residuals are stricter (~-3.36 vs ~-2.87 at 5% for N=2 with a constant).
-    The residual cutoff is a fixed tradability filter, not a formal claim that
-    cointegration was detected at 5%.
+    Steps 2-3: OLS cointegrating regression, then a unit-root test on the
+    residual.
+
+    gate="mackinnon": statsmodels ``coint`` (augmented EG, constant in the
+    cointegrating regression, no deterministic term in the residual
+    regression, AIC lag). Pass if the statistic is at or below the MacKinnon
+    (2010) 5% critical value for N=2 at this sample size.
+
+    gate="adf": ordinary ``adfuller`` on the residual; pass if
+    p <= RESIDUAL_ADF_PMAX. Not size-correct (the Dickey–Fuller distribution
+    ignores that β is estimated); kept only as a cutoff sensitivity.
     """
+    _check_gate(gate)
     if adfuller(y)[1] <= LEVEL_ADF_PMIN or adfuller(x)[1] <= LEVEL_ADF_PMIN:
         return False, None, None
     fit = sm.OLS(y, sm.add_constant(x)).fit()
-    adf_stat, adf_p, *_ = adfuller(fit.resid)
-    if adf_p > RESIDUAL_ADF_PMAX:
-        return False, None, None
-    return True, float(fit.params.iloc[1]), float(adf_stat)
+    if gate == "mackinnon":
+        stat, _, crit = coint(y, x, trend="c", method="aeg", autolag="aic")
+        # Written as "not <=" so a NaN statistic or critical value fails.
+        if not stat <= crit[EG_CRIT_5PCT]:
+            return False, None, None
+    else:
+        stat, adf_p, *_ = adfuller(fit.resid)
+        if adf_p > RESIDUAL_ADF_PMAX:
+            return False, None, None
+    return True, float(fit.params.iloc[1]), float(stat)
 
 
 def ols_hedge(y: pd.Series, x: pd.Series) -> float:
@@ -101,21 +167,22 @@ def choose_hedge(
     log_2: pd.Series,
     *,
     require_coint: bool,
+    gate: str = DEFAULT_GATE,
 ) -> float | None:
     """Alphabetical hedge γ for spread log_1 - γ log_2, or None if flat.
 
-    Legs are already alphabetical. If ``require_coint``, run the EG-style
-    tradability filter on both OLS orientations and keep the passing residual
-    with the more negative ADF statistic (map reverse orientation into the
-    alphabetical spread). If ``require_coint`` is False, always use OLS of
-    log_1 on log_2.
+    Legs are already alphabetical. If ``require_coint``, run the
+    Engle–Granger filter on both OLS orientations and keep the passing
+    residual with the more negative test statistic (map reverse orientation
+    into the alphabetical spread). If ``require_coint`` is False, always use
+    OLS of log_1 on log_2.
     """
     if not require_coint:
         return ols_hedge(log_1, log_2)
 
     candidates: list[tuple[float, float]] = []
-    pass_fwd, beta_fwd, stat_fwd = engle_granger_detail(log_1, log_2)
-    pass_rev, beta_rev, stat_rev = engle_granger_detail(log_2, log_1)
+    pass_fwd, beta_fwd, stat_fwd = engle_granger_detail(log_1, log_2, gate)
+    pass_rev, beta_rev, stat_rev = engle_granger_detail(log_2, log_1, gate)
     if pass_fwd and beta_fwd is not None and stat_fwd is not None:
         candidates.append((stat_fwd, beta_fwd))
     if pass_rev and beta_rev is not None and stat_rev is not None:
@@ -153,6 +220,7 @@ def compute_zscores(
     test_window: int,
     *,
     require_coint: bool,
+    gate: str = DEFAULT_GATE,
 ) -> tuple[pd.DataFrame, dict[str, int]]:
     """Rolling OOS spread/z-score on train/test blocks."""
     out = data.copy()
@@ -166,7 +234,10 @@ def compute_zscores(
         stats["windows"] += 1
 
         coef = choose_hedge(
-            train["log_1"], train["log_2"], require_coint=require_coint
+            train["log_1"],
+            train["log_2"],
+            require_coint=require_coint,
+            gate=gate,
         )
         if coef is None:
             stats["skipped_eg"] += 1
@@ -335,6 +406,7 @@ def run_grid(
     *,
     require_coint: bool,
     panels_root: Path,
+    gate: str = DEFAULT_GATE,
 ) -> pd.DataFrame:
     train_window, test_window = PAPER_WINDOW
     pairs = undirected_pairs()
@@ -352,6 +424,7 @@ def run_grid(
             train_window,
             test_window,
             require_coint=require_coint,
+            gate=gate,
         )
         for key in totals:
             totals[key] += stats[key]
@@ -375,7 +448,7 @@ def run_grid(
 
     if require_coint:
         print(
-            "Window filter: "
+            f"Window filter ({gate} gate): "
             f"{totals['passed']}/{totals['windows']} passed EG, "
             f"{totals['skipped_eg']} failed EG, "
             f"{totals['skipped_std']} skipped (zero/NaN train std)",
@@ -396,7 +469,16 @@ def write_metrics_provenance(
     metrics_path: Path,
     *,
     strategy: str,
+    gate: str | None = None,
 ) -> Path:
+    """Write <metrics>.meta.json. ``gate`` is None for the always-trade book."""
+    if gate is None:
+        residual_rule = "none_always_trade"
+    elif gate == "mackinnon":
+        residual_rule = "eg_stat_le_mackinnon2010_cv_5pct_n2_const"
+    else:
+        _check_gate(gate)
+        residual_rule = "ordinary_adf_p_le_pmax_not_size_correct_sensitivity"
     meta = {
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "strategy": strategy,
@@ -421,8 +503,9 @@ def write_metrics_provenance(
         ),
         "pair_universe": "undirected_alphabetical",
         "level_adf_pmin": LEVEL_ADF_PMIN,
-        "residual_adf_pmax": RESIDUAL_ADF_PMAX,
-        "eg_residual_pvalue": "ordinary_adf_tradability_filter_not_mackinnon",
+        "residual_gate": gate if gate is not None else "none",
+        "residual_rule": residual_rule,
+        "residual_adf_pmax": RESIDUAL_ADF_PMAX if gate == "adf" else None,
         "signal_lag_days": 2,
         "pnl": "equal_notional_r1_minus_r2",
         "panels_strategy_return": "gross_zero_cost",
@@ -440,6 +523,15 @@ def main() -> None:
         help="Simple pairs (no EG filter). Writes outputs/simple/.",
     )
     parser.add_argument(
+        "--gate",
+        choices=RESIDUAL_GATES,
+        default=DEFAULT_GATE,
+        help=(
+            "Residual gate for the EG filter. mackinnon (default) writes "
+            "outputs/coint/; adf writes outputs/coint_adf/. Ignored with --simple."
+        ),
+    )
+    parser.add_argument(
         "--clear-panels",
         action="store_true",
         help="Delete the panels directory for this mode before writing.",
@@ -447,7 +539,8 @@ def main() -> None:
     args = parser.parse_args()
 
     require_coint = not args.simple
-    strategy_root = COINT_DIR if require_coint else SIMPLE_DIR
+    gate = args.gate if require_coint else None
+    strategy_root = coint_dir(args.gate) if require_coint else SIMPLE_DIR
     panels_root = strategy_root / "panels"
     out_path = strategy_root / "metrics.csv"
     strategy = "engle_granger" if require_coint else "simple_no_eg_screen"
@@ -466,7 +559,7 @@ def main() -> None:
 
     n_pairs = len(undirected_pairs())
     n_configs = n_pairs * len(Z_THRESHOLDS) * len(COST_BPS)
-    label = "EG" if require_coint else "simple"
+    label = f"EG ({gate} gate)" if require_coint else "simple"
     print(
         f"Running {label} grid: {n_pairs} undirected pairs x "
         f"window {PAPER_WINDOW[0]}/{PAPER_WINDOW[1]} x "
@@ -478,11 +571,16 @@ def main() -> None:
         warnings.simplefilter("ignore", category=CollinearityWarning)
         warnings.simplefilter("ignore", category=RuntimeWarning)
         metrics = run_grid(
-            prices, require_coint=require_coint, panels_root=panels_root
+            prices,
+            require_coint=require_coint,
+            panels_root=panels_root,
+            gate=args.gate,
         )
 
     metrics.to_csv(out_path, index=False)
-    meta_path = write_metrics_provenance(prices, out_path, strategy=strategy)
+    meta_path = write_metrics_provenance(
+        prices, out_path, strategy=strategy, gate=gate
+    )
     print(f"Saved metrics: {out_path.relative_to(ROOT)} ({len(metrics)} rows)")
     print(f"Saved provenance: {meta_path.relative_to(ROOT)}")
     print(f"Saved panels:  {n_pairs} pair folders under {panels_root.relative_to(ROOT)}/")

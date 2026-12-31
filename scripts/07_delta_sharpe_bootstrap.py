@@ -17,6 +17,8 @@ Reads existing panels only; no 02 re-run.
 
   uv run python scripts/07_delta_sharpe_bootstrap.py
   uv run python scripts/07_delta_sharpe_bootstrap.py --n-boot 2000
+  uv run python scripts/07_delta_sharpe_bootstrap.py --gate adf   # → outputs/paper_adf/
+  uv run python scripts/07_delta_sharpe_bootstrap.py --pnl beta   # → outputs/paper_beta/
 """
 
 from __future__ import annotations
@@ -29,8 +31,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES_DIR = ROOT / "outputs" / "paper" / "tables"
-OUT_CSV = TABLES_DIR / "tables_delta_sharpe_bootstrap.csv"
+OUT_NAME = "tables_delta_sharpe_bootstrap.csv"
 
 ANN = 252.0
 Z_THRESHOLDS = (1.0, 2.0, 3.0)
@@ -52,19 +53,25 @@ def _load_module(name: str, filename: str):
     return mod
 
 
-def books(pt, bt, z: float, cost_bp: float) -> tuple[pd.Series, pd.Series]:
+def books(
+    pt, bt, z: float, cost_bp: float, panels_eg: Path, *, pnl: str = "equal"
+) -> tuple[pd.Series, pd.Series]:
     """Aligned daily net returns of the two unlevered 1/21 books."""
     eg = pt.load_portfolio_returns(
-        pt.PANELS_EG,
+        panels_eg,
         z,
         cost_rt_bp=cost_bp,
         apply_transaction_costs=bt.apply_transaction_costs,
+        pnl=pnl,
+        strategy_return_name=bt.strategy_return_name,
     )
     simple = pt.load_portfolio_returns(
         pt.PANELS_SIMPLE,
         z,
         cost_rt_bp=cost_bp,
         apply_transaction_costs=bt.apply_transaction_costs,
+        pnl=pnl,
+        strategy_return_name=bt.strategy_return_name,
     )
     idx = eg.index.union(simple.index).sort_values()
     return eg.reindex(idx).fillna(0.0), simple.reindex(idx).fillna(0.0)
@@ -298,11 +305,26 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--n-boot", type=int, default=N_BOOT)
     parser.add_argument("--seed", type=int, default=SEED)
+    bt = _load_module("backtest", "02_backtest.py")
+    parser.add_argument(
+        "--gate",
+        choices=bt.RESIDUAL_GATES,
+        default=bt.DEFAULT_GATE,
+        help="EG residual gate whose panels to test (see 02_backtest.py).",
+    )
+    parser.add_argument(
+        "--pnl",
+        choices=bt.PNL_MODES,
+        default=bt.DEFAULT_PNL,
+        help="Gross PnL mode: equal-notional (default) or β-hedged (see 09).",
+    )
     args = parser.parse_args()
 
-    bt = _load_module("backtest", "02_backtest.py")
     pt = _load_module("portfolio_tables", "04_portfolio_tables.py")
-    TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    panels_eg = bt.coint_dir(args.gate) / "panels"
+    tables_dir = bt.paper_dir(args.gate, args.pnl) / "tables"
+    out_csv = tables_dir / OUT_NAME
+    tables_dir.mkdir(parents=True, exist_ok=True)
 
     # (z, cost_bp, sample, block) cells: headline thresholds, then robustness.
     cells: list[tuple[float, float, str, int]] = [
@@ -321,7 +343,7 @@ def main() -> None:
     for z, cost_bp, sample, block in cells:
         key = (z, cost_bp)
         if key not in cache:
-            cache[key] = books(pt, bt, z, cost_bp)
+            cache[key] = books(pt, bt, z, cost_bp, panels_eg, pnl=args.pnl)
         eg, simple = cache[key]
         if sample == "post_warmup":
             live = (eg != 0.0) | (simple != 0.0)
@@ -365,8 +387,8 @@ def main() -> None:
             )
 
     out = pd.DataFrame(rows)
-    out.to_csv(OUT_CSV, index=False)
-    print(f"\nSaved {OUT_CSV.relative_to(ROOT)} ({len(out)} rows)")
+    out.to_csv(out_csv, index=False)
+    print(f"\nSaved {out_csv.relative_to(ROOT)} ({len(out)} rows)")
 
 
 if __name__ == "__main__":
