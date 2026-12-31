@@ -54,7 +54,7 @@ Correspondence: Alexandre Landi,
 
 \begin{abstract}
 
-Does a cointegration filter select better FX trading opportunities, or does it mainly save trading costs? We study 21 currency pairs over 1999--2026 and allow a pair to trade only if it passed a cointegration test over the past year. At 2 bp per round trip, the filter cuts annual trading charges from 16.8 bp to 1.7 bp because it reduces turnover by 90\%. Its Sharpe is $-0.022$, against $-0.045$ without the filter. Both are close to zero. The gap is small next to a Sharpe standard error of about $0.19$.
+Does a cointegration filter improve the risk-adjusted performance of FX pairs trading? We study 21 currency pairs over 1999--2026 and allow a pair to trade only if it passed a cointegration test over the past year. At 2 bp per round trip, the filter cuts annual trading charges from 16.8 bp to 1.7 bp because it reduces turnover by 90\%. Its Sharpe is $-0.022$, against $-0.045$ without the filter. Both are close to zero. The gap is small next to a Sharpe standard error of about $0.19$.
 
 \vspace{0.45em}
 \noindent\textbf{Keywords:} Cointegration; Pairs trading; Forex; Mean reversion; Sharpe ratio
@@ -66,13 +66,13 @@ Does a cointegration filter select better FX trading opportunities, or does it m
 
 \section{Introduction}
 
-An FX desk can reduce turnover by refusing to trade unless a pair passes a cointegration test. Even a filter with no forecasting value could save money this way. But does the cointegration test identify better trading windows than the same filter placed on other dates?
+An FX desk can reduce turnover by refusing to trade unless a pair passes a cointegration test. Even a filter with no forecasting value could save money this way. Does that filter improve risk-adjusted performance relative to trading every pair every month?
 
 Equity pairs trading has a long history of comparing selection rules \parencite{gatev2006,krauss2017}. Pairs trading as a rule is set out by \textcite{vidyamurthy2004} and by \textcite{elliott2005}. \textcite{galenko2012} study trading when the two prices are cointegrated. \textcite{huck2015} ask whether cointegration is superior to other ways of selecting pairs. In FX, \textcite{dunis2011} use cointegration to construct currency portfolios. We study a narrower decision: whether to allow a pair to trade over the next month if it passed the cointegration test over the past year. A spread that looks mean-reverting over the past year will not necessarily come back toward its average during the next month. A similar gap appears in purchasing power parity research: exchange rates may move back toward purchasing-power parity over many years, yet stay away from it for a long stretch \parencite{rogoff1996}.
 
-We use 21 pairs formed from seven currencies against the USD over 1999--2026. We keep the trading signal fixed and change which windows qualify. In other words, the buy/sell/flat rule stays the same for every pair and every month. What changes is only which months a pair is allowed to use that rule. We first compare the filter with allowing every pair to trade every month. We then move the months selected by the filter to other dates, in 334 different ways, and ask whether the original dates did better.
+We use 21 pairs formed from seven currencies against the USD over 1999--2026. We keep the trading signal fixed and change which windows qualify. In other words, the buy/sell/flat rule stays the same for every pair and every month. What changes is only which months a pair is allowed to use that rule. We compare the filter with allowing every pair to trade every month.
 
-The filter saves costs: at 2 bp per round trip, annual trading charges fall from 16.8 bp to 1.7 bp. But we find no evidence that it selects better months. At 2 bp, with beta-sized legs and the interest on each currency, the filtered Sharpe is $-0.022$. The median Sharpe of the other date shifts is $0.005$.
+At 2 bp, with beta-sized legs and the interest on each currency, the filtered Sharpe is $-0.022$, against $-0.045$ without the filter. Both are close to zero. The gap is small next to a Sharpe standard error of about $0.19$.
 
 \section{Methodology}
 
@@ -192,9 +192,7 @@ We average over all 21 pairs. The baseline round trip costs 2 bp of pair notiona
 
 To compare both strategies at the same level of risk, we multiply each strategy's daily returns by 1\% divided by its annualized volatility over the full sample. This adjustment is for comparison only, since the full-sample volatility is not known in advance.
 
-The cointegration test marks some test windows as open for each pair. We leave the prices and the trading rule on their original dates, and we move those open windows forward together, one window at a time. A window that passes the end of the sample comes back at the start. We do this 334 times. We call each move a date shift. Each move keeps the same open windows on different dates. Since an eligible window can contain few or many trades, we count pair-days with a nonzero lagged position under each gate.
-
-We compare the filtered Sharpe with that of always trade, and then with the median Sharpe of the 334 date shifts. The shifts are diagnostic controls, not trading rules available in advance.
+We compare the filtered Sharpe with that of always trade.
 
 \section{Results}
 
@@ -209,7 +207,7 @@ Figure~\ref{fig:wealth} shows cumulative wealth at 2 bp. Always trade loses 26.0
 \includegraphics[width=\linewidth]{Figure_4.png}
 \end{figure}
 
-The filter’s Sharpe is slightly higher than always trade at every fee, and both are close to zero (Table~\ref{tab:fees}). The gap stays small next to a standard error of about 0.19. At 2 bp the two Sharpes are $-0.022$ and $-0.045$. The gap grows from 0.018 at zero cost to 0.031 at 5 bp, because fees weigh more on always trade. Both Sharpes are close to zero. Assuming independent daily returns, the standard error of an annual Sharpe close to zero is about 0.19 over our 28-year sample. Pair by pair, the result is almost evenly split: the filter has the higher Sharpe in 11 of 21.
+The filter’s Sharpe is slightly higher than always trade at every fee, and both are close to zero (Table~\ref{tab:fees}). The gap stays small next to a standard error of about 0.19. At 2 bp the two Sharpes are $-0.022$ and $-0.045$. The gap grows from 0.018 at zero cost to 0.031 at 5 bp, because fees weigh more on always trade. Assuming independent daily returns, the standard error of an annual Sharpe close to zero is about 0.19 over our 28-year sample. Pair by pair, the result is almost evenly split: the filter has the higher Sharpe in 11 of 21.
 
 \begin{table}[!htbp]
 \centering\singlespacing\small
