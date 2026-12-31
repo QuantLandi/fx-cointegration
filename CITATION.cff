@@ -1,24 +1,25 @@
 cff-version: 1.2.0
 message: >-
   If you use this replication package, please cite it using the metadata below.
-  Prefer the short letter / SSRN entry for the manuscript; paper/letter.pdf in
-  this repository (sample through 2025-12-31) supersedes older SSRN PDF numbers
-  if they diverge.
+  Prefer the short letter for the manuscript; paper/letter.pdf in this
+  repository is the current letter. The Yahoo freeze and script 11 replicate
+  the design without the licensed Bloomberg data.
 type: software
 title: "FX cointegration pairs trading — replication package"
 abstract: >-
-  Replication code and short FRL letter (paper/letter.pdf) for cointegration-filter
-  FX pairs trading on seven liquid USD crosses (2007–2025), comparing an
-  Engle–Granger–style tradability filter to an always-trade benchmark under
-  stylized round-trip costs.
+  Replication code and short FRL letter (paper/letter.pdf) for a
+  cointegration filter in FX pairs trading. The letter uses seven USD
+  crosses from 1999 to 2026. The public Yahoo freeze covers 2007 to 2025.
+  The filter is compared with always trade and with the same filter placed
+  on other dates, under flat round-trip fees.
 
 authors:
-  - family-names: Lemishko
-    given-names: Tetiana
   - family-names: Landi
     given-names: Alexandre
     email: alexandre1.landi@skema.edu
     affiliation: SKEMA Business School
+  - family-names: Lemishko
+    given-names: Tetiana
   - family-names: Caicedo-Llano
     given-names: Juliana
 repository-code: "https://github.com/QuantLandi/fx-cointegration"
@@ -35,14 +36,14 @@ preferred-citation:
   type: article
   title: "Does a Cointegration Filter Help in Forex Pairs Trading?"
   authors:
-    - family-names: Lemishko
-      given-names: Tetiana
     - family-names: Landi
       given-names: Alexandre
+    - family-names: Lemishko
+      given-names: Tetiana
     - family-names: Caicedo-Llano
       given-names: Juliana
-  year: 2024
+  year: 2026
   url: "https://ssrn.com/abstract=4771108"
   notes: >-
-    Working paper on SSRN. In-repo Typst rewrite (August 2026) and frozen sample
-    through 2025-12-31 are authoritative for current reported numbers.
+    Letter dated December 2026. paper/letter.pdf is the current manuscript.
+    The public Yahoo freeze runs through 2025-12-31.

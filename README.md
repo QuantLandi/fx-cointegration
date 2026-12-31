@@ -1,14 +1,16 @@
 # FX cointegration pairs trading
 
-Replication code and short *Finance Research Letters* letter for Lemishko,
-Landi & Caicedo-Llano, *Does a Cointegration Filter Help in Forex Pairs Trading?*
-(December 2026; frozen sample through 2025-12-31). Preprint landing page:
+Replication code and short *Finance Research Letters* letter for Landi,
+Lemishko & Caicedo-Llano, *Does a Cointegration Filter Help in Forex Pairs Trading?*
+(December 2026). The letter uses Bloomberg prices from 1999 to 2026. The
+public Yahoo freeze runs from 2007-01-01 to 2025-12-31. Preprint landing page:
 [SSRN](https://ssrn.com/abstract=4771108). If the SSRN PDF lags this repository,
-treat the frozen parquet and script `11` as authoritative for the current
-Yahoo numbers.
+treat `paper/letter.pdf` as the current letter, and the frozen parquet and
+script `11` as authoritative for the Yahoo replication.
 
-**Manuscript under `paper/`:** `letter.tex` / `letter.pdf` + `Figure_1.png` (short FRL
-letter; LaTeX sources for EM).
+**Manuscript under `paper/`:** `letter.tex` / `letter.pdf`, `Figure_1.png` to
+`Figure_4.png`, `highlights.txt` and `refs.bib` (short FRL letter; LaTeX
+sources for EM).
 
 Please cite this repository via GitHub **Cite this repository** /
 [`CITATION.cff`](CITATION.cff).
@@ -187,9 +189,8 @@ flat days are 0. Net returns apply `(κ/1e4)·|Δsignal|/2` in metrics and `04`.
 `outputs/` and `local/` are gitignored. Optional local checks (JAE table
 tolerances, notebook spot checks) live under `local/`.
 
-The Yahoo panel of the current Figure 1 is `outputs/forward/figure_1_yahoo.png`.
-The manuscript files under `paper/` are updated only after the revised letter
-is approved. Earlier pipeline figures regenerate under `outputs/paper/figures`
+The current letter figures are `paper/Figure_1.png` to `paper/Figure_4.png`.
+Earlier pipeline figures regenerate under `outputs/paper/figures`
 (gitignored `outputs/`).
 
 ## License

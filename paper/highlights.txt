@@ -1,4 +1,5 @@
-• EG-style FX pairs filter beats always-trade on Sharpe at z*=±1
-• ΔSharpe +0.59 (p=0.014) after 2 bp; occupancy only ~8% of pair-days
-• ±1 risk-adjusted edge survives stylized costs from 0 to 5 bp
-• Open replication: frozen Yahoo panel and uv pipeline on GitHub
+• The filter holds positions on 2.5% of pair-days, against 52.9% without it
+• At 2 bp per round trip, annual trading charges fall from 16.8 bp to 1.7 bp
+• Sharpe ratios are close to zero with or without the filter
+• At 2 bp, 188 of 334 date shifts do at least as well as the filter
+• We find no evidence that cointegration selects better trading windows
