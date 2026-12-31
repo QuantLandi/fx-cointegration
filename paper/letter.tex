@@ -54,7 +54,7 @@ Correspondence: Alexandre Landi,
 
 \begin{abstract}
 
-Does a cointegration filter select better FX trading opportunities, or does it mainly save trading costs? We study 21 currency pairs over 1999--2026 and allow a pair to trade only if it passed a cointegration test over the past year. At 2 bp per round trip, the filter cuts annual trading charges from 16.8 bp to 1.7 bp because it reduces turnover by 90\%. Its Sharpe is $-0.022$, against $-0.045$ without the filter. The same filter placed on other dates has a median Sharpe of $0.005$. The filter saves costs, but we find no evidence that it selects better trading windows.
+Does a cointegration filter select better FX trading opportunities, or does it mainly save trading costs? We study 21 currency pairs over 1999--2026 and allow a pair to trade only if it passed a cointegration test over the past year. At 2 bp per round trip, the filter cuts annual trading charges from 16.8 bp to 1.7 bp because it reduces turnover by 90\%. Its Sharpe is $-0.022$, against $-0.045$ without the filter. Both are close to zero. The gap is small next to a Sharpe standard error of about $0.19$.
 
 \vspace{0.45em}
 \noindent\textbf{Keywords:} Cointegration; Pairs trading; Forex; Mean reversion; Sharpe ratio
@@ -209,31 +209,27 @@ Figure~\ref{fig:wealth} shows cumulative wealth at 2 bp. Always trade loses 26.0
 \includegraphics[width=\linewidth]{Figure_4.png}
 \end{figure}
 
-The filter has a higher Sharpe than always trade at every fee (Table~\ref{tab:fees}). At 2 bp the two Sharpes are $-0.022$ and $-0.045$. The gap grows from 0.018 at zero cost to 0.031 at 5 bp, because fees weigh more on always trade. Both Sharpes are close to zero. Assuming independent daily returns, the standard error of an annual Sharpe close to zero is about 0.19 over our 28-year sample. Pair by pair, the result is almost evenly split: the filter has the higher Sharpe in 11 of 21.
+The filter’s Sharpe is slightly higher than always trade at every fee, and both are close to zero (Table~\ref{tab:fees}). The gap stays small next to a standard error of about 0.19. At 2 bp the two Sharpes are $-0.022$ and $-0.045$. The gap grows from 0.018 at zero cost to 0.031 at 5 bp, because fees weigh more on always trade. Both Sharpes are close to zero. Assuming independent daily returns, the standard error of an annual Sharpe close to zero is about 0.19 over our 28-year sample. Pair by pair, the result is almost evenly split: the filter has the higher Sharpe in 11 of 21.
 
 \begin{table}[!htbp]
 \centering\singlespacing\small
-\caption{Annual Sharpe by round-trip fee. The median shift is the median Sharpe of the 334 date shifts. The last column counts the shifts whose Sharpe is at least as high as the filter's. Gaps are computed before rounding.}\label{tab:fees}
+\caption{Annual Sharpe by round-trip fee. Gaps are computed before rounding.}\label{tab:fees}
 \vspace{6pt}
-\begin{tabular}{@{}rrrrrrr@{}}
+\begin{tabular}{@{}rrrr@{}}
 \toprule
- & \multicolumn{3}{c}{Sharpe} & \multicolumn{2}{c}{Filter minus} & Shifts at least \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-6}
-Fee (bp) & Filter & Always trade & Median shift & Always trade & Median shift & as good (of 334) \\
+Fee (bp) & Filter & Always trade & Filter minus always trade \\
 \midrule
-0 & $0.020$ & $0.002$ & $0.030$ & $0.018$ & $-0.011$ & 176 \\
-1 & $-0.001$ & $-0.022$ & $0.017$ & $0.021$ & $-0.018$ & 181 \\
-2 & $-0.022$ & $-0.045$ & $0.005$ & $0.023$ & $-0.026$ & 188 \\
-5 & $-0.084$ & $-0.115$ & $-0.034$ & $0.031$ & $-0.049$ & 210 \\
+0 & $0.020$ & $0.002$ & $0.018$ \\
+1 & $-0.001$ & $-0.022$ & $0.021$ \\
+2 & $-0.022$ & $-0.045$ & $0.023$ \\
+5 & $-0.084$ & $-0.115$ & $0.031$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Does the cointegration test identify better trading windows? We find no evidence that it does. At 2 bp the median Sharpe of the date shifts is $0.005$, above the filter's $-0.022$. Of the 334 shifts, 188 do at least as well as the filter. In other words, the same filter placed on other dates typically did slightly better. This holds at every fee, including zero.
-
 \section{Conclusion}
 
-For 21 currency pairs over 1999--2026, the cointegration filter kept pairs out of the market most of the time and cut trading charges by about 90\%. Its Sharpe was slightly higher than that of always trade, but both were close to zero. The same filter placed on other dates typically did slightly better, even with no fees. An FX desk can use a cointegration filter to trade less. We find no evidence that it helps the desk choose when to trade.
+For 21 currency pairs over 1999--2026, the cointegration filter kept pairs out of the market most of the time. Its Sharpe was slightly higher than that of always trade, but both were close to zero, and the gap was small next to sampling error. An FX desk does not get a usable improvement in risk-adjusted performance from this filter.
 
 \singlespacing
 

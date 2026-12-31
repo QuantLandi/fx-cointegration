@@ -1,5 +1,5 @@
 • The filter holds positions on 2.5% of pair-days, against 52.9% without it
 • At 2 bp per round trip, annual trading charges fall from 16.8 bp to 1.7 bp
 • Sharpe ratios are close to zero with or without the filter
-• At 2 bp, 188 of 334 date shifts do at least as well as the filter
-• We find no evidence that cointegration selects better trading windows
+• The Sharpe gap versus always trade is small next to sampling error
+• The filter does not deliver a usable gain in risk-adjusted performance
