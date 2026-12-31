@@ -4,7 +4,7 @@ Replication code and short *Finance Research Letters* letter for Lemishko,
 Landi & Caicedo-Llano, *Does a Cointegration Filter Help in Forex Pairs Trading?*
 (December 2026; frozen sample through 2025-12-31). Preprint landing page:
 [SSRN](https://ssrn.com/abstract=4771108). If the SSRN PDF lags this repository,
-treat the frozen parquet and scripts `08`–`10` as authoritative for the current
+treat the frozen parquet and script `11` as authoritative for the current
 Yahoo numbers.
 
 **Manuscript under `paper/`:** `letter.tex` / `letter.pdf` + `Figure_1.png` (short FRL
@@ -29,11 +29,25 @@ Frozen prices are in `data/fx_prices.parquet`. Re-download only if you need a ne
 uv run python scripts/01_download_prices.py
 ```
 
-## Current letter: Yahoo checks
+## Current letter: Yahoo replication
 
-The current letter uses the alphabetical **forward** Engle–Granger gate,
-equal-dollar legs, the ±1 band, a two-observation lag, and 4,944 Yahoo
-dates. Rebuild those Yahoo exhibits from the frozen parquet:
+The letter uses Bloomberg prices, which are licensed and not in this
+repository. The same rules can be run on the Yahoo freeze:
+
+```bash
+uv run python scripts/11_yahoo_replication.py  # → outputs/yahoo/replication.json, fees.csv
+```
+
+The script hashes `data/fx_prices.parquet`, uses the alphabetical forward
+Engle–Granger filter, beta-sized legs, arithmetic spot returns, a two-close
+lag, and all distinct date shifts. Yahoo has no tomorrow-next rates, so
+interest is zero. It stops unless 242 of 4,683 windows are admitted and the
+2 bp Sharpes match the locked Yahoo figures.
+
+## Earlier Yahoo checks
+
+Scripts `08`–`10` rebuild the previous Yahoo letter: equal-dollar legs,
+log returns, and time-matched gates. They are not the current design.
 
 ```bash
 uv run python scripts/08_forward_screen.py     # → outputs/forward/screen.csv, zscore.csv, …
@@ -96,7 +110,7 @@ Daily Yahoo Finance FX spots, 2007-01-01 to 2025-12-31, seven USD crosses
 
 ## Method (sketch)
 
-The current letter, rebuilt by scripts `08`–`10`:
+The current letter, rebuilt on Yahoo by script `11`:
 
 1. Order the currencies alphabetically. In each 257-day training window,
    regress the first log price on a constant and the second. Both log
@@ -108,9 +122,10 @@ The current letter, rebuilt by scripts `08`–`10`:
 2. Every schedule uses the same forward spread and z-score. Eligible
    windows trade +1 below −1, −1 above +1, and 0 otherwise. Positions
    are lagged two observations, including across windows.
-3. Pair returns use equal dollar amounts on the two legs. The book is
-   the average of the 21 pairs, including flat days. Sharpe uses the
-   sample standard deviation and 252-day annualization.
+3. Pair returns use one dollar on the first leg and beta dollars on the
+   second. Spot returns are arithmetic. The book is the average of the
+   21 pairs, including flat days. Sharpe uses the sample standard
+   deviation and 252-day annualization. Yahoo has no interest rates.
 
 Scripts `02`–`07` keep the earlier pipeline:
 
