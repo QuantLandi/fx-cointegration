@@ -33,12 +33,18 @@ Alexandre Landi\textsuperscript{a,*}%
 \quad
 Tetiana Lemishko\textsuperscript{b,*}%
 \quad
-Juliana Caicedo-Llano\textsuperscript{c,d}\\[0.6em]
+Juliana Caicedo-Llano\textsuperscript{c,d}\\[0.7em]
 \normalsize
-\textsuperscript{a}SKEMA Business School, 60 rue Dosto\"ievski, CS 30085, 06902 Sophia Antipolis Cedex, France\\
-\textsuperscript{b}Altares -- Dun and Bradstreet, Tour Landscape, 6 place des Degr\'es, 92800 Puteaux, France\\
-\textsuperscript{c}University of \'Evry Paris-Saclay, 23 boulevard Fran\c{c}ois Mitterrand, 91000 \'Evry-Courcouronnes, France\\
-\textsuperscript{d}Regent's University London, Inner Circle, Regent's Park, London NW1 4NS, United Kingdom\\[0.4em]
+\begin{tabular}{@{}r@{\hspace{0.4em}}l@{}}
+\textsuperscript{a} & SKEMA Business School, 60 rue Dosto\"ievski, CS 30085,\\
+ & 06902 Sophia Antipolis Cedex, France\\[0.25em]
+\textsuperscript{b} & Altares -- Dun and Bradstreet, Tour Landscape,\\
+ & 6 place des Degr\'es, 92800 Puteaux, France\\[0.25em]
+\textsuperscript{c} & University of \'Evry Paris-Saclay,\\
+ & 23 boulevard Fran\c{c}ois Mitterrand, 91000 \'Evry-Courcouronnes, France\\[0.25em]
+\textsuperscript{d} & Regent's University London, Inner Circle, Regent's Park,\\
+ & London NW1 4NS, United Kingdom
+\end{tabular}\\[0.45em]
 \small
 \textsuperscript{*}These authors contributed equally to this work (co-first authors).\\[0.35em]
 \normalsize
@@ -46,6 +52,26 @@ Correspondence: Alexandre Landi,
 \href{mailto:alexandre1.landi@skema.edu}{alexandre1.landi@skema.edu}%
 }
 \date{December 2026}
+
+\makeatletter
+\renewcommand{\@maketitle}{%
+  \newpage
+  \null
+  \vskip 2em%
+  \begin{center}%
+  \let \footnote \thanks
+    {\LARGE \@title \par}%
+    \vskip 1.5em%
+    {\large
+      \lineskip .5em%
+      \@author
+      \par}%
+    \vskip 1em%
+    {\large \@date}%
+  \end{center}%
+  \par
+  \vskip 1.5em}
+\makeatother
 
 \begin{document}
 \maketitle
