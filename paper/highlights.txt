@@ -1,5 +1,5 @@
 • The filter holds positions on 2.5% of pair-days, against 52.9% without it
 • At 2 bp per round trip, annual trading charges fall from 16.8 bp to 1.7 bp
 • Sharpe ratios are close to zero with or without the filter
-• The Sharpe gap versus always trade is small next to sampling error
-• The filter does not deliver a usable gain in risk-adjusted performance
+• At 2 bp the Sharpe gap is 0.023, with a 95% confidence interval of [−0.398, 0.444]
+• We find no statistically significant improvement in risk-adjusted performance

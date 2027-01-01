@@ -54,7 +54,7 @@ Correspondence: Alexandre Landi,
 
 \begin{abstract}
 
-Does a cointegration filter improve the risk-adjusted performance of FX pairs trading? We study 21 currency pairs over 1999--2026 and allow a pair to trade only if it passed a cointegration test over the past year. At 2 bp per round trip, the filter cuts annual trading charges from 16.8 bp to 1.7 bp because it reduces turnover by 90\%. Its Sharpe is $-0.022$, against $-0.045$ without the filter. Both are close to zero. The gap is small next to a Sharpe standard error of about $0.19$.
+Does a cointegration filter improve the risk-adjusted performance of FX pairs trading? We study 21 currency pairs over 1999--2026 and allow a pair to trade only if it passed a cointegration test over the past year. At 2 bp per round trip, the filter cuts annual trading charges from 16.8 bp to 1.7 bp because it reduces turnover by 90\%. Its Sharpe is $-0.022$, against $-0.045$ without the filter. The gap is $0.023$, with a 95\% confidence interval of $[-0.398, 0.444]$. We find no statistically significant improvement in risk-adjusted performance.
 
 \vspace{0.45em}
 \noindent\textbf{Keywords:} Cointegration; Pairs trading; Forex; Mean reversion; Sharpe ratio
@@ -72,7 +72,7 @@ Equity pairs trading has a long history of comparing selection rules \parencite{
 
 We use 21 pairs formed from seven currencies against the USD over 1999--2026. We keep the trading signal fixed and change which windows qualify. In other words, the buy/sell/flat rule stays the same for every pair and every month. What changes is only which months a pair is allowed to use that rule. We compare the filter with allowing every pair to trade every month.
 
-At 2 bp, with beta-sized legs and the interest on each currency, the filtered Sharpe is $-0.022$, against $-0.045$ without the filter. Both are close to zero. The gap is small next to a Sharpe standard error of about $0.19$.
+At 2 bp, with beta-sized legs and the interest on each currency, the filtered Sharpe is $-0.022$, against $-0.045$ without the filter. Both are close to zero. The 95\% confidence interval for the gap of $0.023$ includes zero.
 
 \section{Methodology}
 
@@ -192,7 +192,7 @@ We average over all 21 pairs. The baseline round trip costs 2 bp of pair notiona
 
 To compare both strategies at the same level of risk, we multiply each strategy's daily returns by 1\% divided by its annualized volatility over the full sample. This adjustment is for comparison only, since the full-sample volatility is not known in advance.
 
-We compare the filtered Sharpe with that of always trade.
+We subtract the Sharpe of always trade from the filtered Sharpe. At each fee we estimate a 95\% confidence interval for this gap using a paired circular block bootstrap. We draw 10,000 samples of consecutive 21-day blocks with replacement, using the same dates for both portfolios and keeping all 21 pairs together. Blocks that reach the end of the sample continue from the start. We trim each sample to 7,305 days and recompute both Sharpes. We construct two-sided studentized intervals using Newey--West standard errors with 10 lags.
 
 \section{Results}
 
@@ -207,27 +207,27 @@ Figure~\ref{fig:wealth} shows cumulative wealth at 2 bp. Always trade loses 26.0
 \includegraphics[width=\linewidth]{Figure_4.png}
 \end{figure}
 
-The filter’s Sharpe is slightly higher than always trade at every fee, and both are close to zero (Table~\ref{tab:fees}). The gap stays small next to a standard error of about 0.19. At 2 bp the two Sharpes are $-0.022$ and $-0.045$. The gap grows from 0.018 at zero cost to 0.031 at 5 bp, because fees weigh more on always trade. Assuming independent daily returns, the standard error of an annual Sharpe close to zero is about 0.19 over our 28-year sample. Pair by pair, the result is almost evenly split: the filter has the higher Sharpe in 11 of 21.
+The filter’s Sharpe is slightly higher than that of always trade at every fee, and both are close to zero (Table~\ref{tab:fees}). At 2 bp the two Sharpes are $-0.022$ and $-0.045$. The gap is $0.023$, with a 95\% confidence interval of $[-0.398, 0.444]$. The gap grows from 0.018 at zero cost to 0.031 at 5 bp, because fees weigh more on always trade. The confidence interval includes zero at every fee. Pair by pair, the result is almost evenly split: the filter has the higher Sharpe in 11 of 21.
 
 \begin{table}[!htbp]
 \centering\singlespacing\small
-\caption{Annual Sharpe by round-trip fee. Gaps are computed before rounding.}\label{tab:fees}
+\caption{Annual Sharpe by round-trip fee. The gap is Filter minus Always trade, computed before rounding. The last column gives the paired 95\% confidence interval for each gap.}\label{tab:fees}
 \vspace{6pt}
-\begin{tabular}{@{}rrrr@{}}
+\begin{tabular}{@{}rrrrr@{}}
 \toprule
-Fee (bp) & Filter & Always trade & Filter minus always trade \\
+Fee (bp) & Filter & Always trade & Gap & 95\% CI for gap \\
 \midrule
-0 & $0.020$ & $0.002$ & $0.018$ \\
-1 & $-0.001$ & $-0.022$ & $0.021$ \\
-2 & $-0.022$ & $-0.045$ & $0.023$ \\
-5 & $-0.084$ & $-0.115$ & $0.031$ \\
+0 & $0.020$ & $0.002$ & $0.018$ & $[-0.408, 0.444]$ \\
+1 & $-0.001$ & $-0.022$ & $0.021$ & $[-0.403, 0.444]$ \\
+2 & $-0.022$ & $-0.045$ & $0.023$ & $[-0.398, 0.444]$ \\
+5 & $-0.084$ & $-0.115$ & $0.031$ & $[-0.385, 0.447]$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Conclusion}
 
-For 21 currency pairs over 1999--2026, the cointegration filter kept pairs out of the market most of the time. Its Sharpe was slightly higher than that of always trade, but both were close to zero, and the gap was small next to sampling error. An FX desk does not get a usable improvement in risk-adjusted performance from this filter.
+For 21 currency pairs over 1999--2026, the cointegration filter kept pairs out of the market most of the time. Its Sharpe was slightly higher than that of always trade, but both were close to zero. An FX desk using this filter would have traded less. We find no statistically significant improvement in risk-adjusted performance.
 
 \singlespacing
 
@@ -239,7 +239,7 @@ commercial, or not-for-profit sectors.
 
 \section*{Data availability}
 
-The Bloomberg data are licensed and cannot be redistributed. The code to replicate the study with Yahoo Finance data is at \url{https://github.com/QuantLandi/fx-cointegration}.
+The reported results use Bloomberg Generic daily closes and tomorrow-next swap points from 1999 to 2026. These data are licensed and cannot be redistributed. The replication repository at \url{https://github.com/QuantLandi/fx-cointegration} provides the code required to reproduce the results with Bloomberg access. It also provides a public implementation using Yahoo Finance prices from 2007 to 2025, without interest. The latter illustrates the methodology but does not reproduce the reported numerical results.
 
 \section*{Declaration of competing interests}
 The authors declare that they have no known competing financial interests or personal

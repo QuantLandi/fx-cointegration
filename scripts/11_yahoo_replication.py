@@ -1,10 +1,10 @@
-"""Yahoo replication of the current letter design.
+"""Public Yahoo illustration, not a reproduction of the Bloomberg results.
 
 Reads only `data/fx_prices.parquet`. Writes `outputs/yahoo/`.
 
-Same filter, windows, beta sizing, arithmetic spot returns, two-close lag,
-flat fees and date shifts as the letter. Yahoo has no tomorrow-next rates,
-so interest is zero. The freeze runs from 2007-01-01 to 2025-12-31.
+Same filter, windows, beta sizing, arithmetic spot returns, two-close lag
+and flat fees as the letter. Date shifts are a separate diagnostic. Yahoo
+has no tomorrow-next rates, so interest is zero. Dates: 2007-01-01 to 2025-12-31.
 
   uv run python scripts/11_yahoo_replication.py
 """

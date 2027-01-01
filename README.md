@@ -5,8 +5,9 @@ Lemishko & Caicedo-Llano, *Does a Cointegration Filter Help in Forex Pairs Tradi
 (December 2026). The letter uses Bloomberg prices from 1999 to 2026. The
 public Yahoo freeze runs from 2007-01-01 to 2025-12-31. Preprint landing page:
 [SSRN](https://ssrn.com/abstract=4771108). If the SSRN PDF lags this repository,
-treat `paper/letter.pdf` as the current letter, and the frozen parquet and
-script `11` as authoritative for the Yahoo replication.
+treat `paper/letter.pdf` as the current letter. Scripts `12` and `13` are
+the Bloomberg replication. Script `11` illustrates the trading rules on
+different data; it cannot reproduce Table 3.
 
 **Manuscript under `paper/`:** `letter.tex` / `letter.pdf`, `Figure_1.png` to
 `Figure_4.png`, `highlights.txt` and `refs.bib` (short FRL letter; LaTeX
@@ -25,16 +26,71 @@ cd fx-cointegration
 uv sync
 ```
 
-Frozen prices are in `data/fx_prices.parquet`. Re-download only if you need a new freeze:
+## Current letter: Bloomberg replication
+
+The paper uses the 31 December 2026 snapshot of Bloomberg Generic (BGN)
+`PX_LAST` spot and tomorrow-next (TN) swap points, 1999-01-01 through
+2026-12-31. Raw data are licensed and not included. Only the download
+requires an entitled Bloomberg Terminal with the Desktop API running on
+localhost:8194 and Bloomberg's Python SDK (`blpapi`, original version
+3.26.9.1). From the repository root, with the SDK available to Python:
+
+```bash
+uv run --no-sync python scripts/12_bloomberg_download.py ../private-fx/snapshot
+uv run python scripts/13_bloomberg_replication.py ../private-fx/snapshot ../private-fx/results
+```
+
+If the SDK is installed in a different uv project, use that project's
+environment for the first command (`uv run --project <sdk-project> --no-sync
+python ...`); it also needs pandas and pyarrow. The analysis runs offline
+in the environment from `uv sync`, without `blpapi`. Use new private
+directories outside this repository for both commands. For repeat runs,
+reuse the snapshot and choose a new results directory. Do not distribute
+licensed inputs or local outputs.
+
+Script `12` requests daily actual observations on active days with no
+vendor fill. It writes `raw_spot.parquet`, `raw_tn.parquet`, `reference.json`
+and `manifest.json`. Script `13` verifies checksums and requires all seven
+spot series on the 7,305 weekdays. It adds TN points divided by
+`10**FWD_SCALE` to spot in the vendor convention, then inverts both quotes
+for CAD, CHF and JPY. Missing points use the latest earlier observation.
+Carry is spot divided by the resulting forward price minus one, applied
+once from the previous close. The run stops if a held leg lacks carry.
+
+Outputs:
+
+- `table3.csv`: annual Sharpes, filter minus always trade, pointwise 95%
+  confidence intervals and two-sided bootstrap p-values at 0, 1, 2 and 5 bp.
+- `summary.json`: admissions, holding rates, annual charges, unscaled and
+  equal-volatility metrics at 2 bp; `pairs_2bp.csv`: the 21 pair comparisons.
+- `daily.csv`: aligned net portfolio returns at all fees. For Figure 4,
+  compound `filter_2` and `always_2` from wealth 1 and display from
+  1999-12-28. For the lower panel multiply each return series by 0.01
+  divided by its full-sample annualized sample standard deviation first.
+
+Inference uses the paired circular block bootstrap in script `07` on
+these **portfolio returns**, including flat dates. Draw 10,000 samples
+of 21-day blocks with replacement (seed 20260918), trimming each to the
+original length. Each draw uses the same dates for both strategies and
+all fee levels. Recompute both Sharpes and their difference in each draw.
+The interval is the observed gap plus or minus its Newey–West standard
+error times the 95th percentile of the absolute centered, studentized
+bootstrap gaps. The block resampling does not refit the trading rule.
+
+Check the snapshot against 387 admissions out of 7,035 pair-windows,
+11 of 21 pair-level wins and 2 bp Sharpes of −0.022 and −0.045. A fresh
+vendor pull may differ due to historical revisions. The manifest identifies
+the download, not a guarantee that later prices match the original.
+
+## Public illustration: Yahoo Finance
+
+Frozen Yahoo prices are in `data/fx_prices.parquet`. Re-download only if you need a new freeze:
 
 ```bash
 uv run python scripts/01_download_prices.py
 ```
 
-## Current letter: Yahoo replication
-
-The letter uses Bloomberg prices, which are licensed and not in this
-repository. The same rules can be run on the Yahoo freeze:
+The same trading rules can be run on the Yahoo freeze:
 
 ```bash
 uv run python scripts/11_yahoo_replication.py  # → outputs/yahoo/replication.json, fees.csv
@@ -42,9 +98,10 @@ uv run python scripts/11_yahoo_replication.py  # → outputs/yahoo/replication.j
 
 The script hashes `data/fx_prices.parquet`, uses the alphabetical forward
 Engle–Granger filter, beta-sized legs, arithmetic spot returns, a two-close
-lag, and all distinct date shifts. Yahoo has no tomorrow-next rates, so
-interest is zero. It stops unless 242 of 4,683 windows are admitted and the
-2 bp Sharpes match the locked Yahoo figures.
+lag, and an extra date-shift diagnostic not used in the letter. Yahoo
+covers 2007–2025 and has no tomorrow-next rates, so interest is zero.
+It stops unless 242 of 4,683 windows are admitted and the 2 bp Sharpes
+match the locked Yahoo figures (0.093 with the filter, −0.016 without).
 
 ## Earlier Yahoo checks
 
@@ -112,7 +169,7 @@ Daily Yahoo Finance FX spots, 2007-01-01 to 2025-12-31, seven USD crosses
 
 ## Method (sketch)
 
-The current letter, rebuilt on Yahoo by script `11`:
+Trading rules shared by the Bloomberg and Yahoo runs:
 
 1. Order the currencies alphabetically. In each 257-day training window,
    regress the first log price on a constant and the second. Both log
@@ -166,7 +223,8 @@ cost κ ∈ {0, 1, 2, 5} bp (baseline 2). Simple benchmark: `--simple` (no EG ga
 
 ```text
 outputs/
-  forward/                       # current letter: Yahoo forward screen, Table 1/2, Figure 1 panel
+  yahoo/                         # public illustration, not the Bloomberg tables
+  forward/                       # earlier Yahoo forward screen, Table 1/2, Figure 1 panel
   coint/                         # earlier EG filter
     metrics.csv (+ .meta.json)   # rows × z × cost_bp; panels are gross
     panels/{leg1}_{leg2}/        # prices, returns, spread, zscore, signal, …
