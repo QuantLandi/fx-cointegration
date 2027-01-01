@@ -140,11 +140,13 @@ The unfiltered rule, which we call always trade, is eligible in every window, bu
 \[ p_{1,t}-\hat\beta p_{2,t}=\hat\alpha+\hat\varepsilon_t. \]
 \end{samepage}
 
-We compute the z-score of the residual $\hat\varepsilon_t$. This is the same as the z-score of the spread $\hat\alpha+\hat\varepsilon_t$, because $\hat\alpha$ is constant in the training window. In eligible windows we buy the currency with log price $p_1$ and sell the currency with log price $p_2$ when the spread $p_1-\hat\beta p_2$ is more than one standard deviation below its training mean (i.e. z-score $<-1$), sell the currency with log price $p_1$ and buy the currency with log price $p_2$ when the spread $p_1-\hat\beta p_2$ is more than one standard deviation above that mean (i.e. z-score $>1$), and stay flat otherwise. Ineligible windows stay flat.
+We compute the z-score of the residual $\hat\varepsilon_t$. This is the same as the z-score of the spread $\hat\alpha+\hat\varepsilon_t$, because $\hat\alpha$ is constant in the training window.
+
+We hold the training mean, standard deviation and hedge ratio fixed throughout each 21-day test window. At each eligible close, we update the spread and compute its z-score using those training values. We go long the spread if the z-score is below $-1$, short if it is above $+1$, and stay flat otherwise. Ineligible pairs stay flat.
 
 \begin{figure}[!htbp]
 \centering\singlespacing\small
-\caption{Three cases of the trading rule. Each panel shows the z-score of the spread $p_1-\hat\beta p_2$ in a training window. The vertical line marks the end of training. The colored point is the next test value. Below the band we buy the currency with log price $p_1$ and sell the currency with log price $p_2$. Inside the band we stay flat. Above the band we sell the currency with log price $p_1$ and buy the currency with log price $p_2$.}\label{fig:signal}
+\caption{Three cases of the trading rule. Each panel shows the z-score of the spread $p_1-\hat\beta p_2$ in a training window. The vertical line marks the end of training. The colored point shows the first test close. We apply the same rule at each subsequent close using the same training band. The buy and sell labels illustrate a positive hedge ratio.}\label{fig:signal}
 \vspace{8pt}
 \includegraphics[width=\linewidth]{Figure_2.png}
 \end{figure}
@@ -158,7 +160,7 @@ A return ending on date $t$ uses the decision at $t-2$, allowing implementation 
 \includegraphics[width=0.84\linewidth]{Figure_3.png}
 \end{figure}
 
-The z-score determines whether we are long, short or flat. The slope $\hat\beta$ determines how much of the second currency we hold for each dollar of the first.
+The z-score determines whether we are long, short or flat. A long spread buys one dollar of the first currency. If the hedge ratio is positive, we sell the second currency. If it is negative, we buy the second currency. In either case, the size of the second position in dollars is the absolute value of the hedge ratio. A short spread reverses both positions.
 
 Let $s$ denote the signal. It equals $+1$ when we are long the spread, $-1$ when short, and $0$ when flat:
 
@@ -172,7 +174,7 @@ s =
 \]
 
 \begin{samepage}
-The return ending on date $t$ uses the signal and the hedge ratio from the close on date $t-2$. We hold $s_{t-2}$ dollars of the currency with log price $p_1$ and $-s_{t-2}\hat\beta_{t-2}$ dollars of the currency with log price $p_2$, because a long spread buys $p_1$ and sells $p_2$, and $\hat\beta_{t-2}$ is the training sensitivity of $p_1$ to $p_2$ in the window that precedes date $t-2$. If the held hedge ratio changes and the held signal does not, we resize the second leg. With daily returns $r_1$ and $r_2$, tomorrow-next interest $c_1$ and $c_2$ from the previous close, and a round-trip charge $\kappa$ in basis points of pair notional, the net pair return is the gross pair return minus the fee:
+The return ending on date $t$ uses the signal and the hedge ratio from the close on date $t-2$. We hold $s_{t-2}$ dollars of the currency with log price $p_1$ and $-s_{t-2}\hat\beta_{t-2}$ dollars of the currency with log price $p_2$. If the held hedge ratio changes and the held signal does not, we resize the second leg. With daily returns $r_1$ and $r_2$, tomorrow-next interest $c_1$ and $c_2$ from the previous close, and a round-trip charge $\kappa$ in basis points of pair notional, the net pair return is the gross pair return minus the fee:
 \[ R_t=G_t-f_t. \]
 The gross pair return is
 \[ G_t=s_{t-2}(r_{1t}+c_{1t})-s_{t-2}\hat\beta_{t-2}(r_{2t}+c_{2t}), \]
@@ -227,7 +229,7 @@ Fee (bp) & Filter & Always trade & Gap & 95\% CI for gap \\
 
 \section{Conclusion}
 
-For 21 currency pairs over 1999--2026, the cointegration filter kept pairs out of the market most of the time. Its Sharpe was slightly higher than that of always trade, but both were close to zero. An FX desk using this filter would have traded less. We find no statistically significant improvement in risk-adjusted performance.
+For 21 currency pairs over 1999--2026, the cointegration filter kept pairs out of the market most of the time. Its Sharpe was slightly higher than that of always trade, but both were close to zero. An FX desk using this filter would have traded less. We find no statistically significant improvement in risk-adjusted performance. At 2 bp per round trip, the 95\% confidence interval for the Sharpe gap runs from $-0.398$ to $0.444$. It leaves open both economically meaningful gains and losses in risk-adjusted performance.
 
 \singlespacing
 
